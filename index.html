@@ -1,0 +1,258 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Downloads</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-size: 16px;
+      background: #f7f8fb;
+      color: #111;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(circle at top left, #ffffff 0%, #e9eef7 40%, #f7f8fb 100%);
+      color: #1f2937;
+      padding: 2rem;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 1.75rem;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 24px 80px rgba(15, 23, 42, 0.08);
+    }
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: clamp(2rem, 3vw, 2.6rem);
+      letter-spacing: -0.03em;
+    }
+
+    p {
+      margin: 0 0 1.25rem;
+      color: #4b5563;
+      line-height: 1.7;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      color: #374151;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.5rem 0.85rem;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #4338ca;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .controls button {
+      border: none;
+      border-radius: 999px;
+      padding: 0.75rem 1.1rem;
+      background: #4338ca;
+      color: #ffffff;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .controls button:hover,
+    .controls button:focus-visible {
+      transform: translateY(-1px);
+      background: #312e81;
+      outline: none;
+    }
+
+    .list {
+      display: grid;
+      gap: 0.85rem;
+    }
+
+    .item {
+      padding: 1rem 1.2rem;
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .item a {
+      color: #1d4ed8;
+      text-decoration: none;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .item a:hover,
+    .item a:focus-visible {
+      text-decoration: underline;
+    }
+
+    .item .size {
+      color: #6b7280;
+      font-size: 0.95rem;
+      white-space: nowrap;
+    }
+
+    .hint {
+      margin-top: 1.5rem;
+      font-size: 0.98rem;
+      color: #4b5563;
+      line-height: 1.7;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: #f3f4f6;
+      color: #111827;
+      padding: 0.18rem 0.35rem;
+      border-radius: 0.45rem;
+    }
+
+    @media (max-width: 640px) {
+      .item {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Downloads</h1>
+      <p>All download links refresh automatically every hour to keep the directory current.</p>
+    </header>
+
+    <div class="meta" aria-live="polite">
+      <span class="badge">Next refresh in <strong id="refresh-minutes">60</strong> min</span>
+      <span class="badge">Expires in <strong id="expiry-seconds">3600</strong> sec</span>
+      <span class="badge">Last updated <strong id="last-updated">Just now</strong></span>
+    </div>
+
+    <div class="controls">
+      <button id="refresh-now" type="button">Refresh links now</button>
+      <button id="toggle-sample" type="button">Show fewer files</button>
+    </div>
+
+    <div class="list" id="downloads-list" role="list" aria-label="Available download files"></div>
+
+    <div class="hint">
+      Tip: Use the <code>download</code> attribute to save files immediately. The countdown updates every second and resets when links refresh.
+    </div>
+  </main>
+
+  <script>
+    const downloads = [
+      { name: 'sample-file-1.zip', path: './downloads/sample-file-1.zip', size: '1.2 MB' },
+      { name: 'sample-file-2.pdf', path: './downloads/sample-file-2.pdf', size: '450 KB' },
+      { name: 'sample-file-3.png', path: './downloads/sample-file-3.png', size: '780 KB' },
+      { name: 'sample-file-4.mp4', path: './downloads/sample-file-4.mp4', size: '18.4 MB' }
+    ];
+
+    const listElement = document.getElementById('downloads-list');
+    const refreshMinutes = document.getElementById('refresh-minutes');
+    const expirySeconds = document.getElementById('expiry-seconds');
+    const lastUpdated = document.getElementById('last-updated');
+    const refreshButton = document.getElementById('refresh-now');
+    const toggleButton = document.getElementById('toggle-sample');
+
+    let isShowingAll = true;
+    let countdown = 3600;
+    const refreshInterval = 3600;
+
+    function renderDownloads(files) {
+      listElement.innerHTML = '';
+      if (!files.length) {
+        listElement.innerHTML = '<div class="item" role="listitem">No downloads available.</div>';
+        return;
+      }
+
+      files.forEach((file) => {
+        const item = document.createElement('div');
+        item.className = 'item';
+        item.setAttribute('role', 'listitem');
+
+        const link = document.createElement('a');
+        link.href = file.path;
+        link.textContent = file.name;
+        link.download = file.name;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+
+        const sizeLabel = document.createElement('span');
+        sizeLabel.className = 'size';
+        sizeLabel.textContent = file.size;
+
+        item.appendChild(link);
+        item.appendChild(sizeLabel);
+        listElement.appendChild(item);
+      });
+    }
+
+    function updateCountdown() {
+      countdown -= 1;
+      if (countdown < 0) {
+        countdown = refreshInterval;
+      }
+      refreshMinutes.textContent = Math.floor(countdown / 60);
+      expirySeconds.textContent = countdown;
+
+      if (countdown === refreshInterval) {
+        refreshDownloads();
+      }
+    }
+
+    function refreshDownloads() {
+      const now = new Date();
+      lastUpdated.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+      renderDownloads(isShowingAll ? downloads : downloads.slice(0, 2));
+      countdown = refreshInterval;
+      refreshMinutes.textContent = Math.floor(countdown / 60);
+      expirySeconds.textContent = countdown;
+    }
+
+    refreshButton.addEventListener('click', refreshDownloads);
+    toggleButton.addEventListener('click', () => {
+      isShowingAll = !isShowingAll;
+      toggleButton.textContent = isShowingAll ? 'Show fewer files' : 'Show all files';
+      renderDownloads(isShowingAll ? downloads : downloads.slice(0, 2));
+    });
+
+    refreshDownloads();
+    setInterval(updateCountdown, 1000);
+  </script>
+</body>
+</html>
